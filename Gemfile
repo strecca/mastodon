@@ -23,7 +23,7 @@ gem 'kt-paperclip', '~> 7.2'
 gem 'ruby-vips', '~> 2.2', require: false
 
 gem 'active_model_serializers', '~> 0.10'
-gem 'addressable', '~> 2.8'
+gem 'addressable', '~> 2.10'
 gem 'anthropic'
 gem 'bootsnap', require: false
 gem 'browser'
