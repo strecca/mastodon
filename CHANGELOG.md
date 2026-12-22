@@ -2,6 +2,52 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.6.16] - 2026-12-17
+
+### Security
+
+- Fix LDAP and PAM authentication bypassing security measures (high severity, [GHSA-32f6-v6fv-7vfh](https://github.com/mastodon/mastodon/security/advisories/GHSA-32f6-v6fv-7vfh))
+- Fix canonical email blocks not normalizing domain names (moderate severity, [GHSA-w3cq-4mh9-vh4c](https://github.com/mastodon/mastodon/security/advisories/GHSA-w3cq-4mh9-vh4c))
+
+### Fixed
+
+- Fix tag length limit preventing changes on already-known tags (#42393 by @ClearlyClaire)
+- Fix profile directory not returning a 404 when disabled (#42374 by @ClearlyClaire)
+
+## [4.6.15] - 2026-12-14
+
+### Security
+
+- Fix search index ingestion denial of service (#42329 and #42332 by @ClearlyClaire and @rixx)
+- Updated dependencies
+
+## [4.6.14] - 2026-12-10
+
+### Security
+
+- Fix open redirect ([GHSA-38fc-4fgh-83hr](https://github.com/mastodon/mastodon/security/advisories/GHSA-38fc-4fgh-83hr), #42218 by @ClearlyClaire)
+- Update dependencies
+
+### Addded
+
+- Add vendored file for VCDI 2.0 JSON-LD context (#42144 by @ClearlyClaire)
+
+### Fixed
+
+- Fix non-functional users being allowed to change quote interaction policies and revoke existing quotes (#42215 and #42231 by @ClearlyClaire and @RealThanhNguyxn)
+
+## [4.6.13] - 2026-12-02
+
+### Security
+
+- Fix LD-Signature verification bypass ([GHSA-5j82-r5fw-73xp](https://github.com/mastodon/mastodon/security/advisories/GHSA-5j82-r5fw-73xp))
+
+### Fixed
+
+- Fix REST API serving suspended user’s collections (#41869 by @oneiros)
+- Fix trend FASPs being notified of non-public posts (#41867 by @oneiros)
+- Fix remote profile fields being ignored when `attachment` is a single object (#41659 by @lazerg)
+
 ## [4.6.12] - 2026-11-19
 
 ### Security

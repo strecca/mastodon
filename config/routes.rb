@@ -250,6 +250,7 @@ Rails.application.routes.draw do
   # working, just changes the destination.
   get '/about',      to: redirect('/guide', status: 301)
   get '/about/more', to: redirect('/guide', status: 301)
+  get '/directory',  to: 'directory#show'
 
   get '/privacy-policy',   to: 'privacy#show', as: :privacy_policy
   get '/terms-of-service', to: 'terms_of_service#show', as: :terms_of_service

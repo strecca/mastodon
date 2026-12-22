@@ -13,7 +13,7 @@ module Mastodon
     end
 
     def patch
-      12
+      16
     end
 
     def default_prerelease
