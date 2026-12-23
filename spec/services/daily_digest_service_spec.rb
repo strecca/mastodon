@@ -16,10 +16,11 @@ RSpec.describe DailyDigestService do
   # Pass the JSON text each successive call should return, in order; if
   # there are more calls than values given, the last one repeats (matches
   # RSpec's #and_return) -- handy for simulating "fails every time".
-  def stub_claude_responses(*texts)
+  def stub_claude_responses(*texts, thinking_first: false)
     responses = texts.map do |text|
-      content_block = instance_double(Anthropic::Models::TextBlock, text: { text: text }.to_json)
-      instance_double(Anthropic::Models::Message, content: [content_block])
+      content = [instance_double(Anthropic::Models::TextBlock, type: :text, text: { text: text }.to_json)]
+      content.unshift(instance_double(Anthropic::Models::ThinkingBlock, type: :thinking)) if thinking_first
+      instance_double(Anthropic::Models::Message, content: content)
     end
     messages = instance_double(Anthropic::Resources::Messages)
     allow(messages).to receive(:create).and_return(*responses)
@@ -149,6 +150,56 @@ RSpec.describe DailyDigestService do
         stub_claude_responses(long_it, short_but_over_floor_en)
 
         expect { subject.generate }.to raise_error(described_class::Error, /too short relative to its source/)
+      end
+
+      it 'reads the text block when the reply starts with a thinking block (Sonnet 5.x)' do
+        stub_claude_responses(full_it, full_en, thinking_first: true)
+
+        digest = subject.generate
+        expect(digest.content_it).to eq(full_it.strip)
+        expect(digest.content_en).to eq(full_en.strip)
+      end
+
+      it 'uses the digest model, falling back to DEFAULT_MODEL' do
+        messages = stub_claude_responses(full_it, full_en)
+
+        subject.generate
+        expect(messages).to have_received(:create).with(hash_including(model: described_class::DEFAULT_MODEL)).twice
+      end
+
+      it 'uses digest_model from the config when set' do
+        Rails.configuration.x.daily_digest.anthropic = { api_key: 'test-key', model: 'claude-test', digest_model: 'claude-digest-test' }
+        messages = stub_claude_responses(full_it, full_en)
+
+        subject.generate
+        expect(messages).to have_received(:create).with(hash_including(model: 'claude-digest-test')).twice
+      end
+
+      it 'raises Error when the Italian article carries its own "In English" section' do
+        stub_claude_responses("#{full_it}\n\n---\n\n**In English**\n\nDear friends, see you there.")
+
+        expect { subject.generate }.to raise_error(described_class::Error, /English section heading/)
+      end
+
+      it 'raises Error when English sentences are appended to the Italian article without a heading' do
+        stub_claude_responses("#{full_it}\n\nFrom Saturday 12 December at 15:30, you can discover the theme of the contest at the tourist office in the castle.")
+
+        expect { subject.generate }.to raise_error(described_class::Error, /contains an English sentence/)
+      end
+
+      it 'retries when the Italian article carries English, and saves the clean attempt' do
+        messages = stub_claude_responses("#{full_it}\n\nIn English: Dear friends, here is what is coming up this week for all of you.", full_it, full_en)
+
+        digest = subject.generate
+        expect(digest.content_it).to eq(full_it.strip)
+        expect(messages).to have_received(:create).exactly(3).times
+      end
+
+      it 'does NOT raise when Italian prose quotes a short English event title' do
+        quoting = "#{full_it}Al porto torna il \"Christmas Village of the Riviera\", con mercatini e musica per tutta la famiglia fino all'Epifania."
+        stub_claude_responses(quoting, full_en)
+
+        expect(subject.generate.content_it).to eq(quoting.strip)
       end
 
       it 'does not save a digest row when validation rejects a response' do

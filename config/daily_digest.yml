@@ -1,4 +1,9 @@
 shared:
   anthropic:
     api_key: <%= ENV.fetch('ANTHROPIC_API_KEY', nil)&.to_json %>
+    # Used by NewsletterImportService (PDF/text extraction).
     model: <%= ENV.fetch('ANTHROPIC_MODEL', 'claude-sonnet-4-6') %>
+    # Used by DailyDigestService only. Switched to Sonnet 5.6 on 2026-12-23
+    # after a side-by-side test: Sonnet 4.6 often returned truncated articles
+    # (retries rescued 5 days in the month before).
+    digest_model: <%= ENV.fetch('DAILY_DIGEST_MODEL', 'claude-sonnet-5-6') %>

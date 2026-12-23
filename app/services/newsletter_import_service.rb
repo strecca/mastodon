@@ -154,7 +154,7 @@ class NewsletterImportService
 
     return nil unless response.status.success?
 
-    raw = JSON.parse(response.body.to_s).dig('content', 0, 'text').to_s.strip
+    raw = response_text(response)
     clean = raw.gsub(/\A```(?:json)?\s*/, '').gsub(/\s*```\z/, '').strip
     match = clean.match(/\{.*\}/m)
     return nil unless match
@@ -270,7 +270,7 @@ class NewsletterImportService
 
     raise Error, "Anthropic API #{response.status}: #{response.body.to_s.truncate(200)}" unless response.status.success?
 
-    raw = JSON.parse(response.body.to_s).dig('content', 0, 'text').to_s.strip
+    raw = response_text(response)
     parse_claude_json(raw)
   end
 
@@ -304,7 +304,14 @@ class NewsletterImportService
 
     raise Error, "Anthropic API #{response.status}: #{response.body.to_s.truncate(200)}" unless response.status.success?
 
-    JSON.parse(response.body.to_s).dig('content', 0, 'text').to_s.strip
+    response_text(response)
+  end
+
+  # Newer models (Sonnet 5.x) can put a "thinking" block before the text
+  # block, so pick the text block by type, never by position (2026-12-23).
+  def response_text(response)
+    blocks = JSON.parse(response.body.to_s)['content'] || []
+    blocks.find { |block| block['type'] == 'text' }&.dig('text').to_s.strip
   end
 
   def parse_claude_json(raw)

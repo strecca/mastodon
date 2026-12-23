@@ -15,6 +15,9 @@ class DailyDigestService
   MAX_TOKENS     = 4096
   LOOKAHEAD_DAYS = 60
 
+  # Fallback when config/daily_digest.yml has no digest_model (see there).
+  DEFAULT_MODEL = 'claude-sonnet-5-6'
+
   # Live evidence 2026-09-03: a rejected response (validate_output! failing)
   # is not reliably a token-budget problem -- reproducing a same-day failure
   # with identical input succeeded cleanly on the next call, using well under
@@ -66,6 +69,20 @@ class DailyDigestService
   MIN_ITALIAN_MATCHES = 3
 
   MAX_ITALIAN_SHARE = 0.25
+
+  # The mirror-image check for the Italian article. Found 2026-12-23 testing
+  # Sonnet 5.6: in 3 of 4 tries it appended an "In English" summary to the
+  # Italian article, which would publish inside the Italian edition (the
+  # English edition is a separate translation call). Same sentence-level
+  # method and thresholds as the Italian detector, so a quoted English event
+  # title inside Italian prose doesn't trip it.
+  ENGLISH_FUNCTION_WORDS = %w(
+    the and of to is are was were with for this that these those you your
+    we our from will would at on by it its be been has have can there here
+    what which who when
+  ).to_set.freeze
+
+  ENGLISH_HEADING = /^[\s*#_>-]*(in english|english version|english summary)\b/i
 
   # Single-field schema, reused for both the Italian article and the English
   # translation -- two separate calls now, see #generate. 2026-09-03: the
@@ -254,6 +271,10 @@ class DailyDigestService
       - Tono accogliente e spirito comunitario
       - Metti in risalto gli eventi più significativi
       - Raggruppa per tema o vicinanza di data se naturale
+      - Stile: la base del tono è la stagione e l'atmosfera dei luoghi (il mare d'inverno o d'estate, i caruggi, l'entroterra, le feste e i ritmi dell'anno ligure): parti da lì per dare colore, con immagini vivide e il tono di un amico del posto, non di un comunicato stampa
+      - Arricchisci con i dettagli forniti per ogni evento, ma mai fatti nuovi: niente primati, classifiche, storia, nomi, orari o caratteristiche dei luoghi che non compaiono sopra. Nel dubbio, lascia fuori il dettaglio
+      - Un titoletto per ogni sezione, aperto da una sola emoji adatta
+      - Scrivi SOLO in italiano. Non aggiungere riassunti o sezioni in inglese: la traduzione inglese viene fatta separatamente
       - Concludi con un invito a visitare miacivezza.com per ulteriori dettagli
     PROMPT
   end
@@ -283,7 +304,7 @@ class DailyDigestService
   def call_claude(prompt)
     config  = Rails.configuration.x.daily_digest.anthropic
     api_key = config[:api_key]
-    model   = config[:model].presence || 'claude-sonnet-4-6'
+    model   = config[:digest_model].presence || DEFAULT_MODEL
 
     raise Error, 'ANTHROPIC_API_KEY not configured in .env.production' if api_key.blank?
 
@@ -304,8 +325,11 @@ class DailyDigestService
     raise Error, "Anthropic API error: #{e.message}"
   end
 
+  # Sonnet 5.x replies with a ThinkingBlock before the TextBlock (found
+  # 2026-12-23: reading content.first raised NoMethodError 'text' for
+  # ThinkingBlock), so pick the text block by type, never by position.
   def parse_response(response)
-    raw    = response.content.first&.text.to_s
+    raw    = response.content.find { |block| block.type.to_s == 'text' }&.text.to_s
     result = JSON.parse(raw)
     result['text'].to_s.strip
   rescue JSON::ParserError => e
@@ -317,6 +341,12 @@ class DailyDigestService
   # a response that parses as valid JSON but is silently wrong.
   def validate_article!(text, language:)
     raise Error, "#{language} article too short (#{text.length} chars) - response likely truncated" if text.length < MIN_ARTICLE_CHARS
+    return unless language == 'Italian'
+
+    raise Error, 'Italian article contains an English section heading - the model added its own translation' if text.match?(ENGLISH_HEADING)
+
+    sentence = language_sentence(text, ENGLISH_FUNCTION_WORDS)
+    raise Error, "Italian article contains an English sentence - the model added its own translation: #{sentence.strip.truncate(120).inspect}" if sentence
   end
 
   # Live evidence 2026-09-03: a translation can clear MIN_ARTICLE_CHARS on
@@ -329,7 +359,7 @@ class DailyDigestService
   def validate_translation!(text, source_length:)
     raise Error, "English article too short (#{text.length} chars) - response likely truncated" if text.length < MIN_ARTICLE_CHARS
 
-    if (sentence = italian_sentence(text))
+    if (sentence = language_sentence(text, ITALIAN_FUNCTION_WORDS))
       Rails.logger.warn("[DailyDigest] rejected translation, Italian sentence: #{sentence.strip.truncate(200)}")
       raise Error, "English article contains an Italian sentence - translation likely failed: #{sentence.strip.truncate(120).inspect}"
     end
@@ -339,18 +369,18 @@ class DailyDigestService
     raise Error, "English translation too short relative to its source (#{text.length} chars vs #{source_length} chars Italian) - response likely truncated"
   end
 
-  # Finds a sentence that reads as genuinely Italian: enough Italian
-  # function words, clustered densely enough, in one sentence. Markdown
-  # link text is stripped first since Italian event/newsletter titles
-  # legitimately stay there (e.g. [Leggi la newsletter](url)) -- see
+  # Finds a sentence that reads as genuinely written in the language whose
+  # function words are given: enough of them, clustered densely enough, in
+  # one sentence. Markdown link text is stripped first since event/newsletter
+  # titles legitimately stay there (e.g. [Leggi la newsletter](url)) -- see
   # ITALIAN_FUNCTION_WORDS comment for the tuning story.
-  def italian_sentence(text)
+  def language_sentence(text, function_words)
     clean = text.gsub(/\[[^\]]*\]\([^)]*\)/, '')
     clean.split(/(?<=[.!?])\s+/).find do |sentence|
       words = sentence.downcase.scan(/\p{L}+/)
       next false if words.size < MIN_SENTENCE_WORDS
 
-      matches = words.count { ITALIAN_FUNCTION_WORDS.include?(_1) }
+      matches = words.count { function_words.include?(_1) }
       next false if matches < MIN_ITALIAN_MATCHES
 
       matches.fdiv(words.size) > MAX_ITALIAN_SHARE

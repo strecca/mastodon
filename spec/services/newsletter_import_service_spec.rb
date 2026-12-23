@@ -68,6 +68,24 @@ RSpec.describe NewsletterImportService do
       end
     end
 
+    context 'when the reply puts a thinking block before the text block (Sonnet 5.x)' do
+      before do
+        body = {
+          content: [
+            { type: 'thinking', thinking: 'Reading the newsletter...', signature: 'sig' },
+            { type: 'text', text: { title: 'After Thinking', author_name: 'A' }.to_json },
+          ],
+        }.to_json
+        stub_anthropic(body: body)
+      end
+
+      it 'reads the text block, not the first block' do
+        result = subject.extract(source_text: 'x')
+
+        expect(result[:fields][:title]).to eq('After Thinking')
+      end
+    end
+
     context 'when Claude wraps the JSON in a markdown code fence' do
       before do
         fenced = "```json\n#{{ title: 'Fenced Edition', author_name: 'A' }.to_json}\n```"
