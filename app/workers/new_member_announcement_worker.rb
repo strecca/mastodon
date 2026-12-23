@@ -27,7 +27,10 @@ class NewMemberAnnouncementWorker
     other_usernames = existing_members.map { |u| u.account.username }.sort
 
     existing_members.each do |recipient|
-      next unless recipient.settings.notification_emails.new_member
+      # Settings are read by dotted key, as upstream does in User::HasSettings.
+      # `settings.notification_emails.new_member` raised NoMethodError for
+      # every signup from 2026-09-15 until fixed 2026-12-23.
+      next unless recipient.settings['notification_emails.new_member']
 
       NewMemberAnnouncementMailer.announce(recipient, new_account, other_usernames).deliver_now
     end
