@@ -159,7 +159,7 @@ module Scrapers
 
       # Explicit Italian date patterns: "Dal 5 agosto al 10 agosto 2026",
       # "sabato 19 luglio 2026", "19 e 20 ottobre", etc.
-      parse_italian_date_range(text)
+      parse_italian_date_range(text, reference: pub_date)
     end
 
     # Scan the text for any known municipality or locality name.

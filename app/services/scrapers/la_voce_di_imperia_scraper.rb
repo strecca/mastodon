@@ -80,7 +80,7 @@ module Scrapers
       return nearest_weekend(pub_date) if t.match?(/fine\s+settimana|weekend/)
 
       # Try explicit Italian date range or single date in the text
-      parse_italian_date_range(text)
+      parse_italian_date_range(text, reference: pub_date)
     end
 
     def extract_location(text)

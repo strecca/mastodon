@@ -125,7 +125,11 @@ module Scrapers
 
     # "Dal 29 Maggio al 31 Maggio 2026", "29 Maggio - 1 Giugno 2026",
     # "29 Maggio 2026", "sabato 29 maggio 2026"
-    def parse_italian_date_range(text)
+    # reference: the date a year-less date is judged against. News scrapers
+    # pass the article's publication date; without it, an article read more
+    # than 7 days after the event it describes got that event bumped to NEXT
+    # year (10 public events misdated into 2027, found 2026-12-23).
+    def parse_italian_date_range(text, reference: Date.today)
       return nil if text.blank?
 
       t = text.downcase.strip.gsub(/\s+/, ' ')
@@ -155,7 +159,10 @@ module Scrapers
       end
 
       # Single day without year: "domenica 12 luglio", "12 luglio"
-      # Assume current year; roll to next year if the date is more than 7 days past.
+      # Assume the reference date's year; roll to the next year only if the
+      # date is more than 7 days before the reference (a December article
+      # announcing "9 maggio" means next May). A date that is then in the past
+      # is left in the past, so callers' past-event guards drop it.
       # No source: :range here -- ambiguous, could be the regex latching onto
       # an unrelated date elsewhere on the page, so callers should still
       # guard against an implausibly old start.
@@ -164,11 +171,11 @@ module Scrapers
       if (m = t.match(yearless_re))
         month = ITALIAN_MONTHS[m[2]] or return nil
         candidate = begin
-          Date.new(Date.today.year, month, m[1].to_i)
+          Date.new(reference.year, month, m[1].to_i)
         rescue ArgumentError
           return nil
         end
-        candidate = Date.new(Date.today.year + 1, month, m[1].to_i) if candidate < Date.today - 7
+        candidate = Date.new(reference.year + 1, month, m[1].to_i) if candidate < reference - 7
         return { start: candidate, end: candidate, source: :single }
       end
 
