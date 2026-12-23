@@ -1874,6 +1874,8 @@ en:
     body: "%{name} posted something you might be interested in."
     default_body: "There's a new update on something you're watching."
   community_events:
+    poster_not_found: That photo could not be found. Upload it again and retry.
+    poster_unreadable: The poster could not be read. Try a sharper, straighter photo, or fill in the form by hand.
     sub_event_not_owner: You can only add a sub-event to a main event you created.
   new_member_announcement_mailer:
     current_members: "Current members:"

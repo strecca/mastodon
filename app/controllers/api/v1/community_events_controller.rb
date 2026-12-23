@@ -4,7 +4,37 @@ class Api::V1::CommunityEventsController < Api::BaseController
 
   include CommunityCategoryController
 
+  before_action :require_user!, only: [:poster_access, :read_poster]
+  before_action :require_poster_access!, only: [:read_poster]
+
+  # GET /api/v1/community_events/poster_access -- whether to show the
+  # "Read a poster" button (each read is a paid Claude call).
+  def poster_access
+    render json: { allowed: poster_access? }
+  end
+
+  # POST /api/v1/community_events/read_poster { media_id } -- reads a photo
+  # the member just uploaded and returns suggested fields; saves nothing.
+  def read_poster
+    media = MediaAttachment.find_by(id: params[:media_id], account: current_account)
+    return render json: { error: I18n.t('community_events.poster_not_found') }, status: 404 if media.nil?
+
+    render json: CommunityEventPosterReader.new.read(media)
+  rescue CommunityEventPosterReader::Error => e
+    Rails.logger.warn("[PosterReader] #{e.message}")
+    render json: { error: I18n.t('community_events.poster_unreadable') }, status: 422
+  end
+
   private
+
+  # Admins, moderators (Barbara) and trusted members.
+  def poster_access?
+    current_user&.can?(:administrator) || current_user&.can?(:manage_reports) || trusted?
+  end
+
+  def require_poster_access!
+    render json: { error: 'Forbidden' }, status: 403 unless poster_access?
+  end
 
   def sort_for(sort)
     case sort

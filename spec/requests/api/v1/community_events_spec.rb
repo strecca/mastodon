@@ -176,4 +176,69 @@ RSpec.describe 'Community Events' do
       expect(response.parsed_body['parent_event']).to include('event_name' => 'Festa patronale')
     end
   end
+
+  describe 'Read a poster' do
+    let(:media) { Fabricate(:media_attachment, account: owner) }
+    let(:reading) { { 'is_event_poster' => true, 'events' => [{ 'event_name' => 'Festa di Natale' }] } }
+
+    before do
+      allow(CommunityEventPosterReader).to receive(:new).and_return(instance_double(CommunityEventPosterReader, read: reading))
+    end
+
+    # Mastodon's require_user! answers a missing sign-in with 422 (as for create).
+    it 'refuses signed-out visitors' do
+      get '/api/v1/community_events/poster_access'
+      expect(response).to have_http_status(422)
+
+      post '/api/v1/community_events/read_poster', params: { media_id: media.id }
+      expect(response).to have_http_status(422)
+    end
+
+    it 'is not offered to ordinary members, and refuses their requests' do
+      get '/api/v1/community_events/poster_access', headers: headers
+      expect(response.parsed_body).to eq('allowed' => false)
+
+      post '/api/v1/community_events/read_poster', headers: headers, params: { media_id: media.id }
+      expect(response).to have_http_status(403)
+    end
+
+    context 'when the member is a moderator' do
+      before { owner.user.update!(role: UserRole.find_by(name: 'Moderator')) }
+
+      it 'is offered, and returns the reading of their own photo' do
+        get '/api/v1/community_events/poster_access', headers: headers
+        expect(response.parsed_body).to eq('allowed' => true)
+
+        post '/api/v1/community_events/read_poster', headers: headers, params: { media_id: media.id }
+        expect(response).to have_http_status(200)
+        expect(response.parsed_body['events'].first['event_name']).to eq('Festa di Natale')
+      end
+
+      it "refuses to read someone else's photo" do
+        other_media = Fabricate(:media_attachment, account: Fabricate(:account))
+
+        post '/api/v1/community_events/read_poster', headers: headers, params: { media_id: other_media.id }
+
+        expect(response).to have_http_status(404)
+      end
+
+      it 'explains when the poster cannot be read' do
+        allow(CommunityEventPosterReader).to receive(:new)
+          .and_return(instance_double(CommunityEventPosterReader).tap { |r| allow(r).to receive(:read).and_raise(CommunityEventPosterReader::Error, 'x') })
+
+        post '/api/v1/community_events/read_poster', headers: headers, params: { media_id: media.id }
+
+        expect(response).to have_http_status(422)
+        expect(response.parsed_body['error']).to be_present
+      end
+    end
+
+    it 'is offered to a trusted member' do
+      CommunityDirectoryPermission.create!(account: owner, trusted: true, is_steward: false, category_key: nil)
+
+      get '/api/v1/community_events/poster_access', headers: headers
+
+      expect(response.parsed_body).to eq('allowed' => true)
+    end
+  end
 end

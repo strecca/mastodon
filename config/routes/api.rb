@@ -40,7 +40,12 @@ namespace :api, format: false do
     resources :community_services,    only: [:index, :show, :create, :update, :destroy]
     resources :community_restaurants, only: [:index, :show, :create, :update, :destroy]
     resources :community_properties,  only: [:index, :show, :create, :update, :destroy]
-    resources :community_events, only: [:index, :show, :create, :update, :destroy]
+    resources :community_events, only: [:index, :show, :create, :update, :destroy] do
+      collection do
+        get  :poster_access
+        post :read_poster
+      end
+    end
     resources :community_listings, only: [:index, :show, :create, :update, :destroy] do
       member do
         post :fulfill

@@ -80,7 +80,11 @@ const messages = defineMessages({
 const humanize = (str) =>
   str ? str.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "";
 
-export const EntryForm = ({ config, mode, entryId, multiColumn }) => {
+// prefill: optional { fields, images } merged into a new entry's form, e.g.
+// from Events' "Read a poster". A new object re-applies it.
+// header: optional node shown at the top, inside the scrolling area.
+// hideBody: show only the header (keeps the header mounted, with its state).
+export const EntryForm = ({ config, mode, entryId, multiColumn, prefill, header, hideBody }) => {
   const intl = useIntl();
   const dispatch = useAppDispatch();
   const history = useHistory();
@@ -113,6 +117,13 @@ export const EntryForm = ({ config, mode, entryId, multiColumn }) => {
   const [uploadError, setUploadError] = useState(null);
   const [uploadStatus, setUploadStatus] = useState(null);
   const fileRef = useRef(null);
+
+  useEffect(() => {
+    if (mode !== "create" || !prefill) return;
+    setFormData((prev) => ({ ...prev, ...prefill.fields }));
+    if (prefill.images) setImages(prefill.images.slice(0, MAX_CATEGORY_IMAGES));
+    setErrors({});
+  }, [prefill, mode, MAX_CATEGORY_IMAGES]);
 
   // In edit mode, fetch the entry and populate form
   useEffect(() => {
@@ -357,8 +368,13 @@ export const EntryForm = ({ config, mode, entryId, multiColumn }) => {
 
   const cancelPath = mode === "edit" ? `/${featureKey}/${entryId}` : `/${featureKey}`;
 
+  if (hideBody) {
+    return <div className="scrollable community-entry-form">{header}</div>;
+  }
+
   return (
     <div className="scrollable community-entry-form">
+      {header}
       {success && (
         <div className="community-entry-form__success">{intl.formatMessage(messages.success)}</div>
       )}
