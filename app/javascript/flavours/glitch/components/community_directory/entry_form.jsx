@@ -58,6 +58,10 @@ const messages = defineMessages({
   },
   viewEntry: { id: "community.form.view_entry", defaultMessage: "View entry →" },
   editMyEntry: { id: "community.form.edit_my_entry", defaultMessage: "Edit my entry" },
+  parentNone: {
+    id: "community.form.parent_none",
+    defaultMessage: "None (this is a main event)",
+  },
   submitAnyway: { id: "community.form.submit_anyway", defaultMessage: "Submit anyway" },
   compressingLarge: {
     id: "community.upload.compressing",
@@ -127,7 +131,11 @@ export const EntryForm = ({ config, mode, entryId, multiColumn }) => {
         if (field.widget === "images") return; // handled separately
         const val = currentEntry.get(field.db_name);
         if (val != null) {
-          data[field.db_name] = val && typeof val.toJS === "function" ? val.toJS() : val;
+          let plain = val && typeof val.toJS === "function" ? val.toJS() : val;
+          // The API sends dates as full ISO timestamps; <input type="date">
+          // only accepts YYYY-MM-DD and showed an empty field otherwise.
+          if (field.widget === "date" && typeof plain === "string") plain = plain.slice(0, 10);
+          data[field.db_name] = plain;
         }
       });
       setFormData(data);
@@ -422,6 +430,7 @@ export const EntryForm = ({ config, mode, entryId, multiColumn }) => {
                   error={errors[field.db_name]}
                   onChange={handleChange}
                   intl={intl}
+                  entryId={entryId}
                 />
               ))}
             </div>
@@ -491,7 +500,7 @@ export const EntryForm = ({ config, mode, entryId, multiColumn }) => {
 
 // ── Individual Field Renderer ─────────────────────────────────
 
-const FormField = ({ field, value, error, onChange, intl }) => {
+const FormField = ({ field, value, error, onChange, intl, entryId }) => {
   const id = `cf-${field.db_name}`;
   const errorId = error ? `${id}-err` : undefined;
   const locale = intl.locale;
@@ -625,6 +634,35 @@ const FormField = ({ field, value, error, onChange, intl }) => {
       );
       break;
 
+    case "time":
+      input = (
+        <input
+          id={id}
+          type="time"
+          value={value || ""}
+          onChange={handleInput}
+          className={inputClass}
+          required={field.required}
+          aria-invalid={!!error}
+          aria-describedby={errorId}
+        />
+      );
+      break;
+
+    case "event_parent":
+      input = (
+        <EventParentSelect
+          field={field}
+          value={value}
+          onChange={onChange}
+          error={error}
+          errorId={errorId}
+          intl={intl}
+          entryId={entryId}
+        />
+      );
+      break;
+
     case "url":
       input = (
         <input
@@ -739,6 +777,56 @@ const LocationSelectField = ({ field, value, onChange, error, errorId, intl }) =
           {loc.name}
         </option>
       ))}
+    </select>
+  );
+};
+
+// ── Main-event picker (sub-events) ────────────────────────────
+// Lists upcoming main events (not sub-events themselves); the server checks
+// that the member may attach to the chosen one.
+
+const EventParentSelect = ({ field, value, onChange, error, errorId, intl, entryId }) => {
+  const id = `cf-${field.db_name}`;
+  const [options, setOptions] = useState([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const today = new Date().toISOString().slice(0, 10);
+    api()
+      .get(field.options_endpoint, { params: { from: today, main_only: 1, per_page: 200 } })
+      .then((res) => {
+        if (!cancelled) setOptions(res.data.entries || []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [field.options_endpoint]);
+
+  const handleChange = useCallback(
+    (e) => onChange(field.db_name, e.target.value),
+    [onChange, field.db_name],
+  );
+  const inputClass = `community-entry-form__input ${error ? "community-entry-form__input--error" : ""}`;
+  const current = value == null ? "" : String(value);
+
+  return (
+    <select
+      id={id}
+      value={current}
+      onChange={handleChange}
+      className={inputClass}
+      aria-invalid={!!error}
+      aria-describedby={errorId}
+    >
+      <option value="">{intl.formatMessage(messages.parentNone)}</option>
+      {options
+        .filter((evt) => String(evt.id) !== String(entryId))
+        .map((evt) => (
+          <option key={evt.id} value={String(evt.id)}>
+            {evt.event_date?.slice(0, 10)} · {evt.event_name}
+          </option>
+        ))}
     </select>
   );
 };

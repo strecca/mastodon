@@ -63,7 +63,9 @@ const fmtFieldDate = (iso, locale) => {
   });
 };
 
-const EntryDetailInner = ({ config, entryId, identity }) => {
+// renderExtra(entry, locale): optional category-specific block shown under
+// the field groups (Events uses it for "Part of" / programme links).
+const EntryDetailInner = ({ config, entryId, identity, renderExtra }) => {
   const intl = useIntl();
   const dispatch = useAppDispatch();
   const { viewingLocale } = useViewingLocale();
@@ -371,6 +373,8 @@ const EntryDetailInner = ({ config, entryId, identity }) => {
               </div>
             );
           })}
+
+          {renderExtra && renderExtra(entry, locale)}
 
           {isOwner && (
             <div className="community-entry-detail__actions">

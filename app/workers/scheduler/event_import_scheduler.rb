@@ -58,5 +58,14 @@ class Scheduler::EventImportScheduler
     end
 
     Rails.logger.info("[EventImport] Done — total imported: #{total_imported}, skipped: #{total_skipped}")
+
+    # File new (and any previously unfiled) events under the form's categories.
+    # A failure here must not undo the import, so it is contained.
+    begin
+      filed = CommunityEventCategorizer.new.categorize_uncategorized
+      Rails.logger.info("[EventImport] Categorized #{filed} events")
+    rescue => e
+      Rails.logger.error("[EventImport] Categorizing failed: #{e.message}")
+    end
   end
 end

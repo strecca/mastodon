@@ -20,6 +20,7 @@ module CommunityCacheable
   extend ActiveSupport::Concern
 
   BASE_LIST_COLS = %w(id account_id status created_at updated_at).freeze
+  LIST_CACHE_PARAMS = %i(sort q page per_page from main_only).freeze
 
   included do
     class_attribute :_cd_list_columns, :_cd_list_field_names, instance_accessor: false
@@ -54,7 +55,10 @@ module CommunityCacheable
   # invalidates all pages/sorts/queries for this category at once.
   def list_cache_key
     v = Rails.cache.read("community:#{self.class::CATEGORY_KEY}:list:v", raw: true).to_i
-    "community:#{self.class::CATEGORY_KEY}:list:v#{v}:#{params.slice(:sort, :q, :page).to_unsafe_h}"
+    # Every param that changes the result must be in the key. per_page was
+    # missing until 2026-12-23, so a 5-item widget request and the calendar's
+    # 500-item request could be served each other's cached answer.
+    "community:#{self.class::CATEGORY_KEY}:list:v#{v}:#{params.slice(*LIST_CACHE_PARAMS).to_unsafe_h}"
   end
 
   # Wraps the index action body — executes the block only on cache miss.

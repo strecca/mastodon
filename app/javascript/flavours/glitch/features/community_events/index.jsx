@@ -14,6 +14,7 @@ import { useSiteContent } from "flavours/glitch/hooks/useSiteContent";
 import { CategoryBannerLink } from "flavours/glitch/components/community_directory/category_banner_link";
 import { useCommunityLiveRefresh } from "flavours/glitch/hooks/useCommunityLiveRefresh";
 import api from "flavours/glitch/api";
+import { optionLabel } from "flavours/glitch/components/community_directory/translation_helpers";
 import AddIcon from "@/material-icons/400-24px/add.svg?react";
 import CelebrationIcon from "@/material-icons/400-24px/celebration.svg?react";
 import ChevronLeftIcon from "@/material-icons/400-24px/chevron_left.svg?react";
@@ -22,12 +23,14 @@ import ExpandMoreIcon from "@/material-icons/400-24px/expand_more.svg?react";
 import ExpandLessIcon from "@/material-icons/400-24px/expand_less.svg?react";
 import TripIcon from "@/material-icons/400-24px/trip.svg?react";
 import CloseIcon from "@/material-icons/400-24px/close.svg?react";
+import config from "./config.json";
 import EditIcon from "@/material-icons/400-24px/edit.svg?react";
 import ListIcon from "@/material-icons/400-24px/list.svg?react";
 
 // ── i18n ──────────────────────────────────────────────────────────────────────
 
 const messages = defineMessages({
+  untilDate: { id: "community.events.until", defaultMessage: "until {date}" },
   cta: {
     id: "community.events.cta",
     defaultMessage: "Log In or Join to add your own Community Events",
@@ -192,6 +195,30 @@ const fmtDateShort = (iso, locale = undefined) => {
   return d.toLocaleDateString(locale, { month: "long", day: "numeric", year: "numeric" });
 };
 
+// Category chips show the viewer's language; values are stored in English.
+const CATEGORY_FIELD = config.fields.find((f) => f.db_name === "category");
+const catLabel = (c, locale) => optionLabel(CATEGORY_FIELD, c, locale);
+
+// "15:30 · until December 28, 2026" -- empty when there's neither.
+const whenText = (evt, intl) => {
+  const parts = [];
+  if (evt.event_time) parts.push(evt.event_time);
+  const end = evt.end_date?.slice(0, 10);
+  if (end && end !== evt.event_date?.slice(0, 10)) {
+    parts.push(intl.formatMessage(messages.untilDate, { date: fmtDateShort(end, intl.locale) }));
+  }
+  return parts.join(" · ");
+};
+
+// The calendar loads a window of events instead of the oldest N: with
+// ~400 events, "oldest 200" left everything after 2026-09-20 off the page.
+const CALENDAR_LOOKBACK_DAYS = 180;
+const calendarFrom = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - CALENDAR_LOOKBACK_DAYS);
+  return d.toISOString().slice(0, 10);
+};
+
 // ── EventDots — small dots inside a calendar day cell ─────────────────────────
 
 const EventDots = ({ events }) => {
@@ -276,6 +303,10 @@ const EventDayPanel = ({ date, events, onClose, accountId }) => {
                   )}
                 </div>
 
+                {whenText(evt, intl) && (
+                  <div className="ce-day-panel__location">{whenText(evt, intl)}</div>
+                )}
+
                 {evt.location_town_city && (
                   <div className="ce-day-panel__location">{evt.location_town_city}</div>
                 )}
@@ -284,7 +315,7 @@ const EventDayPanel = ({ date, events, onClose, accountId }) => {
                   <div className="cv-day-panel__chips">
                     {evt.category.map((c) => (
                       <span key={c} className="cv-day-panel__chip ce-day-panel__chip">
-                        {c}
+                        {catLabel(c, intl.locale)}
                       </span>
                     ))}
                   </div>
@@ -327,11 +358,19 @@ const EventListRow = ({ event, isExpanded, onToggle, accountId }) => {
         aria-expanded={isExpanded}
       >
         <span className="ce-list__title">{event.event_name}</span>
+        {whenText(event, intl) && (
+          <span className="ce-list__location">{whenText(event, intl)}</span>
+        )}
         {event.location_town_city && (
           <span className="ce-list__location">{event.location_town_city}</span>
         )}
         {event.category?.length > 0 && (
-          <span className="ce-list__cat-preview">{event.category.slice(0, 2).join(" · ")}</span>
+          <span className="ce-list__cat-preview">
+            {event.category
+              .slice(0, 2)
+              .map((c) => catLabel(c, intl.locale))
+              .join(" · ")}
+          </span>
         )}
         {event.auto_imported && event.source_name && (
           <span
@@ -358,7 +397,7 @@ const EventListRow = ({ event, isExpanded, onToggle, accountId }) => {
                 <div className="ce-list__detail-chips">
                   {event.category.map((c) => (
                     <span key={c} className="ce-list__chip">
-                      {c}
+                      {catLabel(c, intl.locale)}
                     </span>
                   ))}
                 </div>
@@ -471,7 +510,11 @@ const MyEventCard = ({ event }) => {
   const isPast = (event.event_date?.slice(0, 10) ?? "") < todayIso;
   return (
     <div className={`ce-my-card${isPast ? " ce-my-card--past" : ""}`}>
-      <div className="ce-my-card__date">{fmtDateShort(event.event_date, intl.locale)}</div>
+      <div className="ce-my-card__date">
+        {[fmtDateShort(event.event_date, intl.locale), event.event_time]
+          .filter(Boolean)
+          .join(" · ")}
+      </div>
       <div className="ce-my-card__name">
         <Link to={`/community_events/${event.id}`}>{event.event_name}</Link>
       </div>
@@ -482,7 +525,7 @@ const MyEventCard = ({ event }) => {
         <div className="ce-my-card__chips">
           {event.category.map((c) => (
             <span key={c} className="ce-my-card__chip">
-              {c}
+              {catLabel(c, intl.locale)}
             </span>
           ))}
         </div>
@@ -549,7 +592,7 @@ const CommunityEvents = ({ multiColumn }) => {
   const loadEvents = useCallback((silent = false) => {
     if (!silent) setLoading(true);
     api()
-      .get("/api/v1/community_events", { params: { per_page: 200 } })
+      .get("/api/v1/community_events", { params: { per_page: 500, from: calendarFrom() } })
       .then((res) => {
         setEvents(res.data.entries || []);
       })
@@ -605,7 +648,10 @@ const CommunityEvents = ({ multiColumn }) => {
         (e) =>
           e.event_name?.toLowerCase().includes(q) ||
           e.location_town_city?.toLowerCase().includes(q) ||
-          e.category?.some((c) => c.toLowerCase().includes(q)),
+          e.category?.some(
+            (c) =>
+              c.toLowerCase().includes(q) || catLabel(c, intl.locale).toLowerCase().includes(q),
+          ),
       );
     }
     if (activeFilter) {
@@ -623,7 +669,7 @@ const CommunityEvents = ({ multiColumn }) => {
     if (dateFrom) result = result.filter((e) => (e.event_date?.slice(0, 10) ?? "") >= dateFrom);
     if (dateTo) result = result.filter((e) => (e.event_date?.slice(0, 10) ?? "") <= dateTo);
     return result;
-  }, [events, searchQuery, activeFilter, dateFrom, dateTo]);
+  }, [events, searchQuery, activeFilter, dateFrom, dateTo, intl.locale]);
 
   // List view: default scope is today-forward; sort chronologically
   const listEvents = useMemo(() => {

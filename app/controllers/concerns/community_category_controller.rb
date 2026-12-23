@@ -35,7 +35,7 @@ module CommunityCategoryController
     sort_col, sort_dir = sort_for(params[:sort])
 
     result = cached_list do
-      entries = self.class::MODEL.includes(:account)
+      entries = index_scope(self.class::MODEL.includes(:account))
         .search(params[:q])
         .where(status: :approved)
         .order(sort_col => sort_dir)
@@ -63,6 +63,10 @@ module CommunityCategoryController
     entry.image_media_ids = validated_media_ids
     entry.status = auto_approve? ? :approved : :pending
 
+    if (extra_error = entry_extra_error(entry))
+      return render json: { errors: [extra_error] }, status: 422
+    end
+
     if entry.save
       invalidate_list_cache
       CommunityDirectoryMailer.entry_submitted(entry, self.class::CATEGORY_KEY).deliver_later unless entry.approved?
@@ -76,7 +80,12 @@ module CommunityCategoryController
 
   def update
     @entry.image_media_ids = validated_media_ids if params.key?(:media_ids)
-    if @entry.update(entry_params)
+    @entry.assign_attributes(entry_params)
+    if (extra_error = entry_extra_error(@entry))
+      return render json: { errors: [extra_error] }, status: 422
+    end
+
+    if @entry.save
       invalidate_list_cache
       CommunityTranslationWorker.perform_async(@entry.class.name, @entry.id)
       render json: serialize(@entry, detail: true)
@@ -152,6 +161,18 @@ module CommunityCategoryController
 
     raw.start_with?('http') ? raw : "#{request.base_url}#{raw}"
   rescue
+    nil
+  end
+
+  # Narrows the index query before search/status/order. Overridden by
+  # Events (date window, main events only).
+  def index_scope(scope)
+    scope
+  end
+
+  # A category-specific permission check on the entry about to be saved;
+  # returns an error message or nil. Overridden by Events (sub-event links).
+  def entry_extra_error(_entry)
     nil
   end
 

@@ -166,16 +166,20 @@ class DailyDigestService
     # announced once, it either drops out entirely (single-day/no end_date)
     # or graduates to the terse "Ongoing Events" line via fetch_ongoing_events
     # below, which is independent of this flag.
-    events.update_all(digest_announced_at: Time.current) if events.any?
+    CommunityEvent.where(id: events.map(&:id)).update_all(digest_announced_at: Time.current) if events.any?
 
     digest
   end
 
   private
 
+  # All approved events, scraped or member-submitted. Until 2026-12-23 this
+  # read only auto_imported events, so no member-added event (or poster
+  # event) ever reached the digest.
   def fetch_events(date)
     CommunityEvent
-      .where(status: :approved, auto_imported: true)
+      .includes(:parent_event)
+      .where(status: :approved)
       .where(event_date: date..LOOKAHEAD_DAYS.days.from_now(date))
       .where(digest_announced_at: nil)
       .order(event_date: :asc)
@@ -190,7 +194,7 @@ class DailyDigestService
   # "announced" there first.
   def fetch_ongoing_events(date)
     CommunityEvent
-      .where(status: :approved, auto_imported: true)
+      .where(status: :approved)
       .where.not(end_date: nil)
       .where('event_date < ? AND end_date >= ?', date, date)
       .order(end_date: :asc)
@@ -230,9 +234,11 @@ class DailyDigestService
     events_text = events.map do |e|
       lines = ["- #{e.event_name}"]
       lines << "  Data: #{e.event_date.strftime('%-d %B %Y')}"
+      lines << "  Ora: #{e.event_time}" if e.event_time.present?
       lines << "  Fine: #{e.end_date.strftime('%-d %B %Y')}" if e.end_date.present? && e.end_date.to_date != e.event_date.to_date
       lines << "  Luogo: #{e.location_town_city}" if e.location_town_city.present?
       lines << "  Fonte: #{e.source_name}" if e.source_name.present?
+      lines << "  Parte del programma: #{e.parent_event.event_name}" if e.parent_event&.approved?
       lines << "  Descrizione: #{e.event_description.truncate(300)}" if e.event_description.present?
       lines.join("\n")
     end.join("\n\n")
@@ -270,7 +276,8 @@ class DailyDigestService
       - Scritto in italiano, 250-400 parole
       - Tono accogliente e spirito comunitario
       - Metti in risalto gli eventi più significativi
-      - Raggruppa per tema o vicinanza di data se naturale
+      - Raggruppa per tema o vicinanza di data se naturale; gli eventi con "Parte del programma" vanno presentati insieme, sotto il loro evento principale
+      - Se un evento ha un orario ("Ora"), indicalo
       - Stile: la base del tono è la stagione e l'atmosfera dei luoghi (il mare d'inverno o d'estate, i caruggi, l'entroterra, le feste e i ritmi dell'anno ligure): parti da lì per dare colore, con immagini vivide e il tono di un amico del posto, non di un comunicato stampa
       - Arricchisci con i dettagli forniti per ogni evento, ma mai fatti nuovi: niente primati, classifiche, storia, nomi, orari o caratteristiche dei luoghi che non compaiono sopra. Nel dubbio, lascia fuori il dettaglio
       - Un titoletto per ogni sezione, aperto da una sola emoji adatta

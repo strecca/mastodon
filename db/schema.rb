@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_28_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -540,8 +540,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_28_120000) do
     t.datetime "event_date", null: false
     t.text "event_description"
     t.string "event_name", null: false
+    t.string "event_time", limit: 5
     t.bigint "image_media_ids", default: [], array: true
     t.string "location_town_city", null: false
+    t.bigint "parent_event_id"
     t.string "source_name"
     t.string "source_url"
     t.integer "status", default: 0, null: false
@@ -561,6 +563,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_28_120000) do
     t.index ["event_date"], name: "index_community_events_on_event_date"
     t.index ["event_name"], name: "idx_community_events_approved_az", where: "(status = 1)"
     t.index ["location_town_city"], name: "index_community_events_on_location_town_city"
+    t.index ["parent_event_id"], name: "index_community_events_on_parent_event_id"
     t.index ["source_url"], name: "index_community_events_on_source_url", unique: true, where: "(source_url IS NOT NULL)"
     t.index ["status"], name: "index_community_events_on_status"
   end
@@ -1992,6 +1995,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_28_120000) do
   add_foreign_key "community_entry_notifications", "accounts", column: "sender_account_id"
   add_foreign_key "community_entry_watches", "accounts"
   add_foreign_key "community_events", "accounts"
+  add_foreign_key "community_events", "community_events", column: "parent_event_id", on_delete: :nullify
   add_foreign_key "community_listing_interests", "accounts"
   add_foreign_key "community_listing_interests", "community_listings"
   add_foreign_key "community_listings", "accounts"

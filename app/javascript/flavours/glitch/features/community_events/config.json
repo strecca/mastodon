@@ -37,7 +37,11 @@
         "Community Gathering",
         "Film Screening",
         "Literary Event",
-        "Sports Event"
+        "Sports Event",
+        "Sagra / Food & Wine",
+        "Market",
+        "Children & Family",
+        "Religious & Traditional"
       ],
       "options_it": [
         "Concerto musicale",
@@ -49,7 +53,11 @@
         "Raduno comunitario",
         "Proiezione cinematografica",
         "Evento letterario",
-        "Evento sportivo"
+        "Evento sportivo",
+        "Sagra / Enogastronomia",
+        "Mercato",
+        "Bambini e famiglie",
+        "Religioso e tradizionale"
       ],
       "options_de": [
         "Musikkonzert",
@@ -61,7 +69,11 @@
         "Gemeinschaftstreffen",
         "Filmvorführung",
         "Literarische Veranstaltung",
-        "Sportveranstaltung"
+        "Sportveranstaltung",
+        "Sagra / Essen & Wein",
+        "Markt",
+        "Kinder & Familie",
+        "Religiös & traditionell"
       ],
       "options_fr": [
         "Concert de musique",
@@ -73,7 +85,11 @@
         "Rassemblement communautaire",
         "Projection de film",
         "Événement littéraire",
-        "Événement sportif"
+        "Événement sportif",
+        "Sagra / Gastronomie & vin",
+        "Marché",
+        "Enfants et famille",
+        "Religieux et traditionnel"
       ],
       "options_es": [
         "Concierto de música",
@@ -85,7 +101,11 @@
         "Encuentro comunitario",
         "Proyección de película",
         "Evento literario",
-        "Evento deportivo"
+        "Evento deportivo",
+        "Sagra / Comida y vino",
+        "Mercado",
+        "Niños y familia",
+        "Religioso y tradicional"
       ],
       "options_pt": [
         "Concerto de música",
@@ -97,7 +117,11 @@
         "Encontro comunitário",
         "Exibição de filme",
         "Evento literário",
-        "Evento desportivo"
+        "Evento desportivo",
+        "Sagra / Comida e vinho",
+        "Mercado",
+        "Crianças e família",
+        "Religioso e tradicional"
       ],
       "options_nl": [
         "Muziekconcert",
@@ -109,7 +133,11 @@
         "Gemeenschapsbijeenkomst",
         "Filmvertoning",
         "Literair evenement",
-        "Sportevenement"
+        "Sportevenement",
+        "Sagra / Eten & wijn",
+        "Markt",
+        "Kinderen & gezin",
+        "Religieus & traditioneel"
       ],
       "options_da": [
         "Musikkoncert",
@@ -121,7 +149,11 @@
         "Fællesskabssammenkomst",
         "Filmvisning",
         "Litterært arrangement",
-        "Sportsbegivenhed"
+        "Sportsbegivenhed",
+        "Sagra / Mad og vin",
+        "Marked",
+        "Børn og familie",
+        "Religiøst og traditionelt"
       ],
       "options_sv": [
         "Musikkonsert",
@@ -133,7 +165,11 @@
         "Gemenskapsträff",
         "Filmvisning",
         "Litterärt evenemang",
-        "Sportevenemang"
+        "Sportevenemang",
+        "Sagra / Mat och vin",
+        "Marknad",
+        "Barn och familj",
+        "Religiöst och traditionellt"
       ],
       "options_no": [
         "Musikkonsert",
@@ -145,7 +181,11 @@
         "Fellesskapssamling",
         "Filmvisning",
         "Litterært arrangement",
-        "Sportsarrangement"
+        "Sportsarrangement",
+        "Sagra / Mat og vin",
+        "Marked",
+        "Barn og familie",
+        "Religiøst og tradisjonelt"
       ],
       "options_sl": [
         "Glasbeni koncert",
@@ -157,7 +197,11 @@
         "Skupnostno srečanje",
         "Filmska projekcija",
         "Literarni dogodek",
-        "Športni dogodek"
+        "Športni dogodek",
+        "Sagra / Hrana in vino",
+        "Tržnica",
+        "Otroci in družina",
+        "Verski in tradicionalni"
       ],
       "options_sq": [
         "Koncert muzikor",
@@ -169,7 +213,11 @@
         "Mbledhje komunitare",
         "Shfaqje filmi",
         "Ngjarje letrare",
-        "Ngjarje sportive"
+        "Ngjarje sportive",
+        "Sagra / Ushqim dhe verë",
+        "Treg",
+        "Fëmijë dhe familje",
+        "Fetar dhe tradicional"
       ],
       "column": "full",
       "group": "basic"
@@ -237,6 +285,56 @@
       "group": "basic"
     },
     {
+      "db_name": "event_time",
+      "label": "Start Time",
+      "label_it": "Ora di inizio",
+      "label_de": "Beginn (Uhrzeit)",
+      "label_fr": "Heure de début",
+      "label_es": "Hora de inicio",
+      "label_pt": "Hora de início",
+      "label_nl": "Begintijd",
+      "label_da": "Starttidspunkt",
+      "label_sv": "Starttid",
+      "label_no": "Starttidspunkt",
+      "label_sl": "Ura začetka",
+      "label_sq": "Ora e fillimit",
+      "placeholder": "",
+      "widget": "time",
+      "required": false,
+      "searchable": false,
+      "translatable": false,
+      "show_in_list": true,
+      "show_in_detail": true,
+      "options": [],
+      "column": "2",
+      "group": "basic"
+    },
+    {
+      "db_name": "end_date",
+      "label": "End Date (multi-day events)",
+      "label_it": "Data di fine (eventi di più giorni)",
+      "label_de": "Enddatum (mehrtägige Veranstaltungen)",
+      "label_fr": "Date de fin (événements sur plusieurs jours)",
+      "label_es": "Fecha de fin (eventos de varios días)",
+      "label_pt": "Data de fim (eventos de vários dias)",
+      "label_nl": "Einddatum (meerdaagse evenementen)",
+      "label_da": "Slutdato (flerdagsbegivenheder)",
+      "label_sv": "Slutdatum (flerdagsevenemang)",
+      "label_no": "Sluttdato (flerdagsarrangementer)",
+      "label_sl": "Datum konca (večdnevni dogodki)",
+      "label_sq": "Data e përfundimit (ngjarje shumëditore)",
+      "placeholder": "",
+      "widget": "date",
+      "required": false,
+      "searchable": false,
+      "translatable": false,
+      "show_in_list": true,
+      "show_in_detail": true,
+      "options": [],
+      "column": "1",
+      "group": "basic"
+    },
+    {
       "db_name": "location_town_city",
       "label": "Location Town/City",
       "label_it": "Città/Comune",
@@ -272,6 +370,32 @@
       "options": [],
       "column": "2",
       "group": "basic"
+    },
+    {
+      "db_name": "parent_event_id",
+      "label": "Part of (main event)",
+      "label_it": "Parte di (evento principale)",
+      "label_de": "Teil von (Hauptveranstaltung)",
+      "label_fr": "Fait partie de (événement principal)",
+      "label_es": "Parte de (evento principal)",
+      "label_pt": "Parte de (evento principal)",
+      "label_nl": "Onderdeel van (hoofdevenement)",
+      "label_da": "Del af (hovedbegivenhed)",
+      "label_sv": "Del av (huvudevenemang)",
+      "label_no": "Del av (hovedarrangement)",
+      "label_sl": "Del dogodka (glavni dogodek)",
+      "label_sq": "Pjesë e (ngjarjes kryesore)",
+      "placeholder": "",
+      "widget": "event_parent",
+      "required": false,
+      "searchable": false,
+      "translatable": false,
+      "show_in_list": false,
+      "show_in_detail": false,
+      "options": [],
+      "column": "full",
+      "group": "basic",
+      "options_endpoint": "/api/v1/community_events"
     },
     {
       "db_name": "event_description",

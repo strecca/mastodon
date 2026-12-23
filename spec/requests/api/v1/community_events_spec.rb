@@ -86,4 +86,94 @@ RSpec.describe 'Community Events' do
       expect(response).to have_http_status(204)
     end
   end
+
+  describe 'calendar window and paging (2026-12-23)' do
+    it 'with ?from= returns events still running on or after that day, oldest first' do
+      Fabricate(:community_event, event_name: 'LongPast', event_date: 300.days.ago)
+      Fabricate(:community_event, event_name: 'StillRunning', event_date: 10.days.ago, end_date: 2.days.from_now)
+      Fabricate(:community_event, event_name: 'Upcoming', event_date: 3.days.from_now)
+
+      get '/api/v1/community_events', params: { from: Date.current.iso8601, per_page: 500 }
+
+      expect(response.parsed_body['entries'].map { |e| e['event_name'] }).to eq(%w(StillRunning Upcoming))
+    end
+
+    it 'does not serve a cached answer for a different page size' do
+      3.times { |i| Fabricate(:community_event, event_name: "E#{i}", event_date: (i + 1).days.from_now) }
+
+      get '/api/v1/community_events', params: { per_page: 1 }
+      get '/api/v1/community_events', params: { per_page: 3 }
+
+      expect(response.parsed_body['entries'].size).to eq(3)
+    end
+
+    it 'lists start time and end date in the list response' do
+      Fabricate(:community_event, event_time: '15:30', event_date: 1.day.from_now, end_date: 3.days.from_now)
+
+      get '/api/v1/community_events'
+
+      expect(response.parsed_body['entries'].first).to include('event_time' => '15:30', 'end_date' => be_present)
+    end
+
+    it 'with ?main_only=1 leaves out sub-events' do
+      festival = Fabricate(:community_event, event_name: 'Festival', event_date: 1.day.from_now)
+      Fabricate(:community_event, event_name: 'Concert', parent_event: festival, event_date: 1.day.from_now)
+
+      get '/api/v1/community_events', params: { main_only: 1 }
+
+      expect(response.parsed_body['entries'].map { |e| e['event_name'] }).to eq(%w(Festival))
+    end
+  end
+
+  describe 'sub-events' do
+    let(:valid_params) do
+      { entry: { category: ['Festival'], event_name: 'Concert', event_description: 'Desc', location_town_city: 'Civezza',
+                 contact_info_1: 'a@b.com', event_date: 1.week.from_now, event_time: '21.00' } }
+    end
+
+    it 'lets the owner of the main event add a sub-event, with its time' do
+      festival = Fabricate(:community_event, account: owner)
+
+      post '/api/v1/community_events', headers: headers,
+                                       params: valid_params.deep_merge(entry: { parent_event_id: festival.id })
+
+      expect(response).to have_http_status(201)
+      expect(response.parsed_body).to include('parent_event_id' => festival.id.to_s, 'event_time' => '21:00')
+    end
+
+    it "refuses to attach a sub-event to someone else's main event" do
+      festival = Fabricate(:community_event, account: Fabricate(:account))
+
+      post '/api/v1/community_events', headers: headers,
+                                       params: valid_params.deep_merge(entry: { parent_event_id: festival.id })
+
+      expect(response).to have_http_status(422)
+      expect(CommunityEvent.where(parent_event_id: festival.id)).to be_empty
+    end
+
+    it 'lets a trusted member attach to any main event' do
+      CommunityDirectoryPermission.create!(account: owner, trusted: true, is_steward: false, category_key: nil)
+      festival = Fabricate(:community_event, account: Fabricate(:account))
+
+      post '/api/v1/community_events', headers: headers,
+                                       params: valid_params.deep_merge(entry: { parent_event_id: festival.id })
+
+      expect(response).to have_http_status(201)
+    end
+
+    it 'shows the main event and the approved programme on the detail page' do
+      festival = Fabricate(:community_event, event_name: 'Festa patronale')
+      Fabricate(:community_event, event_name: 'Processione', parent_event: festival, event_time: '10:00')
+      Fabricate(:community_event, event_name: 'Pending bit', parent_event: festival, status: :pending)
+
+      get "/api/v1/community_events/#{festival.id}"
+
+      expect(response.parsed_body['sub_events'].map { |e| e['event_name'] }).to eq(%w(Processione))
+      sub_id = response.parsed_body['sub_events'].first['id']
+
+      get "/api/v1/community_events/#{sub_id}"
+
+      expect(response.parsed_body['parent_event']).to include('event_name' => 'Festa patronale')
+    end
+  end
 end

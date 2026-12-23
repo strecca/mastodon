@@ -22,9 +22,38 @@ class Api::V1::CommunityEventsController < Api::BaseController
   end
 
   def entry_params
-    params.require(:entry).permit(:event_name, :event_description, :event_date,
-                                  :location_town_city, :contact_info_1, :contact_info_2,
+    params.require(:entry).permit(:event_name, :event_description, :event_date, :end_date, :event_time,
+                                  :parent_event_id, :location_town_city, :contact_info_1, :contact_info_2,
                                   :website, :telephone, category: [])
+  end
+
+  # ?from=YYYY-MM-DD keeps events still running on or after that day (the
+  # calendar asks for a window instead of the oldest N events: with ~400
+  # events it showed nothing after 2026-09-20 until 2026-12-23).
+  # ?main_only=1 leaves out sub-events (the "Part of" picker).
+  def index_scope(scope)
+    from = begin
+      Date.iso8601(params[:from].to_s)
+    rescue Date::Error
+      nil
+    end
+    scope = scope.where('COALESCE(community_events.end_date, community_events.event_date) >= ?', from.beginning_of_day) if from
+    scope = scope.where(parent_event_id: nil) if ActiveModel::Type::Boolean.new.cast(params[:main_only])
+    scope
+  end
+
+  # Only the main event's owner, an admin, or a trusted member/steward may
+  # attach a sub-event to it, so nobody can hang their own listing off, say,
+  # the Comune's festival.
+  def entry_extra_error(entry)
+    return nil unless entry.parent_event_id_changed? && entry.parent_event_id.present?
+
+    parent = CommunityEvent.find_by(id: entry.parent_event_id)
+    return nil if parent.nil? # the model validation reports it
+    return nil if parent.account_id == current_account.id
+    return nil if current_user&.can?(:administrator) || trusted? || steward?
+
+    I18n.t('community_events.sub_event_not_owner')
   end
 
   def serialize(e, detail: true)
@@ -32,6 +61,8 @@ class Api::V1::CommunityEventsController < Api::BaseController
       category: e.category,
       event_name: e.event_name,
       event_date: e.event_date&.iso8601,
+      event_time: e.event_time,
+      end_date: e.end_date&.iso8601,
       location_town_city: e.location_town_city
     )
 
@@ -39,7 +70,9 @@ class Api::V1::CommunityEventsController < Api::BaseController
 
     base.merge(
       event_description: e.event_description,
-      end_date: e.end_date&.iso8601,
+      parent_event_id: e.parent_event_id&.to_s,
+      parent_event: e.parent_event&.approved? ? event_link(e.parent_event) : nil,
+      sub_events: e.sub_events.approved.order(:event_date, :event_time).map { |sub| event_link(sub) },
       contact_info_1: e.contact_info_1,
       contact_info_2: e.contact_info_2,
       website: e.website,
@@ -49,5 +82,10 @@ class Api::V1::CommunityEventsController < Api::BaseController
       auto_imported: e.auto_imported,
       translations: translations_for(e)
     )
+  end
+
+  def event_link(event)
+    { id: event.id.to_s, event_name: event.event_name, event_date: event.event_date&.iso8601,
+      event_time: event.event_time, end_date: event.end_date&.iso8601 }
   end
 end

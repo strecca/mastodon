@@ -236,6 +236,34 @@ RSpec.describe DailyDigestService do
       end
     end
 
+    context 'with a member-submitted event that has a time and belongs to a programme' do
+      before do
+        # Fabricated (not auto_imported): member-submitted events.
+        festival = Fabricate(:community_event, category: ['Festival'], event_name: 'Festa patronale',
+                                               event_date: 2.days.from_now, event_description: 'Programma completo.')
+        Fabricate(:community_event, category: ['Music Concert'], event_name: 'Concerto in piazza',
+                                    event_date: 3.days.from_now, event_time: '21:00',
+                                    event_description: 'Banda musicale.', parent_event: festival)
+      end
+
+      it 'includes member events (not only scraped ones), with the time and the programme they belong to' do
+        # Build the prompt before generating: generating marks the events announced.
+        prompt = subject.send(:italian_prompt, Date.current, subject.send(:fetch_events, Date.current).to_a)
+        expect(prompt).to include('Concerto in piazza', 'Ora: 21:00', 'Parte del programma: Festa patronale')
+
+        stub_claude_responses(full_it, full_en)
+        expect(subject.generate.article_count).to eq(2)
+      end
+
+      it 'marks the member events as announced so they are not repeated' do
+        stub_claude_responses(full_it, full_en)
+
+        subject.generate
+
+        expect(CommunityEvent.where(digest_announced_at: nil)).to be_empty
+      end
+    end
+
     context 'when ANTHROPIC_API_KEY is not configured' do
       before do
         CommunityEvent.create!(
