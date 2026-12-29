@@ -71,6 +71,7 @@ gem 'nokogiri', '~> 1.15'
 gem 'ox', '~> 2.14'
 gem 'parslet'
 gem 'premailer-rails'
+gem 'psych', '>= 5.5.2' # Ruby 4.0.10 bundles an older one; rdoc 8 no longer pulls it in (YAML advisories, 2026-12-29)
 gem 'public_suffix', '~> 7.0'
 gem 'pundit', '~> 2.3'
 gem 'rack-attack', '~> 6.6'
@@ -153,7 +154,7 @@ group :test do
   gem 'shoulda-matchers'
 
   # Coverage formatter for RSpec
-  gem 'simplecov', '~> 0.22', require: false
+  gem 'simplecov', require: false
   gem 'simplecov-lcov', '~> 0.8', require: false
 
   # Stub web requests for specs
