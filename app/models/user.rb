@@ -120,6 +120,9 @@ class User < ApplicationRecord
   validate :validate_role_elevation
 
   scope :account_not_suspended, -> { joins(:account).merge(Account.without_suspended) }
+  # Fork: the event import and the alert mailers fall back to this; it was
+  # called but never defined (found 2026-12-29).
+  scope :admins, -> { those_who_can(:administrator) }
   scope :recent, -> { order(id: :desc) }
   scope :pending, -> { where(approved: false) }
   scope :approved, -> { where(approved: true) }

@@ -155,7 +155,7 @@ module Scrapers
       end
 
       # "questo weekend" / "fine settimana" → nearest Saturday–Sunday
-      return nearest_weekend(pub_date) if t.match?(/fine\s+settimana|weekend/)
+      return weekend_for(t, pub_date) if t.match?(/fine\s+settimana|weekend/)
 
       # Explicit Italian date patterns: "Dal 5 agosto al 10 agosto 2026",
       # "sabato 19 luglio 2026", "19 e 20 ottobre", etc.
@@ -169,14 +169,6 @@ module Scrapers
       return nil if text.blank?
 
       KNOWN_TOWNS.find { |town| text.match?(/\b#{Regexp.escape(town)}\b/i) }
-    end
-
-    # Returns the nearest upcoming Saturday and Sunday relative to from_date.
-    def nearest_weekend(from_date)
-      days_ahead = (6 - from_date.wday) % 7
-      days_ahead = 7 if days_ahead.zero?
-      saturday = from_date + days_ahead
-      { start: saturday, end: saturday + 1 }
     end
 
     def strip_html(str)

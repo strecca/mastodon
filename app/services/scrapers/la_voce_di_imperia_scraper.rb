@@ -77,7 +77,7 @@ module Scrapers
       end
 
       # "sabato e domenica", "questo weekend / fine settimana" → nearest Sat-Sun
-      return nearest_weekend(pub_date) if t.match?(/fine\s+settimana|weekend/)
+      return weekend_for(t, pub_date) if t.match?(/fine\s+settimana|weekend/)
 
       # Try explicit Italian date range or single date in the text
       parse_italian_date_range(text, reference: pub_date)
@@ -85,13 +85,6 @@ module Scrapers
 
     def extract_location(text)
       KNOWN_TOWNS.find { |town| text.match?(/\b#{Regexp.escape(town)}\b/i) }
-    end
-
-    def nearest_weekend(from_date)
-      days_ahead = (6 - from_date.wday) % 7
-      days_ahead = 7 if days_ahead.zero?
-      saturday = from_date + days_ahead
-      { start: saturday, end: saturday + 1 }
     end
 
     def strip_html(str)

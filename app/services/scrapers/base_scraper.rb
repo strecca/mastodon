@@ -22,6 +22,11 @@ module Scrapers
       raise NotImplementedError
     end
 
+    # Why the source could not be read, or nil. Lets the callers log "failed"
+    # instead of "empty": Riviera24 refused every connection from 2026-12-08
+    # and it went unnoticed for three weeks because both looked like "empty".
+    attr_reader :fetch_error
+
     protected
 
     # retries counts down from MAX_RETRIES -- retried on transient network
@@ -60,11 +65,11 @@ module Scrapers
           fetch_html(url, max_redirects: max_redirects, retries: retries - 1)
         else
           Rails.logger.warn("[#{self.class.name}] HTTP #{status} for #{url}, out of retries")
-          nil
+          fetch_failed("HTTP #{status}")
         end
       else
         Rails.logger.warn("[#{self.class.name}] HTTP #{status} for #{url}")
-        nil
+        fetch_failed("HTTP #{status}")
       end
     rescue => e
       if retries.positive?
@@ -73,7 +78,7 @@ module Scrapers
         fetch_html(url, max_redirects: max_redirects, retries: retries - 1)
       else
         Rails.logger.error("[#{self.class.name}] Fetch error #{url}: #{e.message}, out of retries")
-        nil
+        fetch_failed(e.message)
       end
     end
 
@@ -106,11 +111,11 @@ module Scrapers
           fetch_rss(url, max_redirects: max_redirects, retries: retries - 1)
         else
           Rails.logger.warn("[#{self.class.name}] RSS HTTP #{status} for #{url}, out of retries")
-          nil
+          fetch_failed("HTTP #{status}")
         end
       else
         Rails.logger.warn("[#{self.class.name}] RSS HTTP #{status} for #{url}")
-        nil
+        fetch_failed("HTTP #{status}")
       end
     rescue => e
       if retries.positive?
@@ -119,7 +124,7 @@ module Scrapers
         fetch_rss(url, max_redirects: max_redirects, retries: retries - 1)
       else
         Rails.logger.error("[#{self.class.name}] RSS error #{url}: #{e.message}, out of retries")
-        nil
+        fetch_failed(e.message)
       end
     end
 
@@ -197,6 +202,26 @@ module Scrapers
       end
     rescue ArgumentError
       nil
+    end
+
+    # Records why a source could not be read; returns nil for the caller.
+    def fetch_failed(reason)
+      @fetch_error = reason
+      nil
+    end
+
+    # Saturday and Sunday meant by "weekend" / "fine settimana" in an article
+    # published on pub_date. On a Saturday or Sunday that is the weekend under
+    # way, unless the text says "prossimo" (a Saturday 26 December article was
+    # filed under 2-3 January, found 2026-12-29).
+    def weekend_for(text, pub_date)
+      saturday = if pub_date.sunday?
+                   pub_date - 1
+                 else
+                   pub_date + ((6 - pub_date.wday) % 7)
+                 end
+      saturday += 7 if (pub_date.saturday? || pub_date.sunday?) && text.match?(/prossimo\s+(?:fine\s+settimana|week-?end)/i)
+      { start: saturday, end: saturday + 1 }
     end
 
     def clean_text(str)

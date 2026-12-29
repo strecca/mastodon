@@ -26,7 +26,10 @@ class Scheduler::EventImportScheduler
       began_at    = Time.current
 
       begin
-        events = klass.new.fetch_events
+        scraper = klass.new
+        events = scraper.fetch_events
+        raise scraper.fetch_error if events.empty? && scraper.fetch_error
+
         Rails.logger.info("[EventImport] #{source_name}: fetched #{events.size} events")
 
         result = CommunityEventImportService.new.import(events)

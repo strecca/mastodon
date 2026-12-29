@@ -20,7 +20,10 @@ class CommunityScraperWorker
     began_at    = Time.current
 
     begin
-      events = klass.new.fetch_events
+      scraper = klass.new
+      events = scraper.fetch_events
+      raise scraper.fetch_error if events.empty? && scraper.fetch_error
+
       result = CommunityEventImportService.new.import(events)
 
       ScraperRunLog.create!(

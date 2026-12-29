@@ -29,4 +29,43 @@ RSpec.describe Scrapers::BaseScraper do
   it 'leaves a date with an explicit year untouched' do
     expect(parse('5 luglio 2026', reference: Date.new(2026, 12, 1))[:start]).to eq(Date.new(2026, 7, 5))
   end
+
+  describe '#weekend_for' do
+    def weekend(text, date)
+      scraper.send(:weekend_for, text, date).values_at(:start, :end)
+    end
+
+    let(:this_weekend) { [Date.new(2026, 12, 26), Date.new(2026, 12, 27)] }
+    let(:next_weekend) { [Date.new(2027, 1, 2), Date.new(2027, 1, 3)] }
+
+    it 'means the coming weekend in a weekday article' do
+      expect(weekend('cosa fare nel weekend', Date.new(2026, 12, 23))).to eq(this_weekend)
+    end
+
+    it 'means the weekend under way in a Saturday or Sunday article' do
+      expect(weekend('Santo Stefano e weekend', Date.new(2026, 12, 26))).to eq(this_weekend)
+      expect(weekend('gli eventi del fine settimana', Date.new(2026, 12, 27))).to eq(this_weekend)
+    end
+
+    it 'means the following one when a weekend article says "prossimo"' do
+      expect(weekend('il prossimo fine settimana', Date.new(2026, 12, 26))).to eq(next_weekend)
+      expect(weekend('nel prossimo weekend', Date.new(2026, 12, 27))).to eq(next_weekend)
+    end
+  end
+
+  describe '#fetch_error' do
+    it 'says why a feed could not be read' do
+      stub_request(:get, 'https://example.com/feed').to_raise(Errno::ECONNRESET)
+
+      expect(scraper.send(:fetch_rss, 'https://example.com/feed', retries: 0)).to be_nil
+      expect(scraper.fetch_error).to include('Connection reset')
+    end
+
+    it 'stays empty when the feed was read' do
+      stub_request(:get, 'https://example.com/feed').to_return(status: 200, body: '<rss/>')
+
+      scraper.send(:fetch_rss, 'https://example.com/feed')
+      expect(scraper.fetch_error).to be_nil
+    end
+  end
 end
