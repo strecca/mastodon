@@ -194,7 +194,7 @@ GEM
       database_cleaner-core (~> 2.0)
     database_cleaner-core (2.1.0)
     date (3.5.1)
-    debug (1.11.1)
+    debug (1.11.2)
       irb (~> 1.10)
       reline (>= 0.3.8)
     debug_inspector (1.2.0)
@@ -231,7 +231,7 @@ GEM
     elasticsearch-api (8.19.3)
       multi_json
     elasticsearch-dsl (0.1.10)
-    erb (6.0.4)
+    erb (6.1.0)
     erubi (1.13.1)
     et-orbi (1.4.0)
       tzinfo
@@ -346,7 +346,7 @@ GEM
     inline_svg (1.10.0)
       activesupport (>= 3.0)
       nokogiri (>= 1.6)
-    io-console (0.8.2)
+    io-console (0.9.6)
     ipaddr (1.2.9)
     irb (1.18.0)
       pp (>= 0.6.0)
@@ -605,7 +605,7 @@ GEM
       base64
       concurrent-ruby (>= 1.1.6)
       mime-types (>= 3.0)
-    pp (0.6.3)
+    pp (0.6.4)
       prettyprint
     premailer (1.35.0)
       addressable
@@ -614,7 +614,7 @@ GEM
       actionmailer (>= 3)
       net-smtp
       premailer (~> 1.7, >= 1.7.9)
-    prettyprint (0.2.0)
+    prettyprint (0.2.1)
     prism (1.9.0)
     prometheus_exporter (2.3.1)
       webrick
@@ -719,8 +719,8 @@ GEM
     redis-client (0.29.0)
       connection_pool
     regexp_parser (2.12.0)
-    reline (0.6.3)
-      io-console (~> 0.5)
+    reline (0.8.0)
+      io-console (~> 0.9)
     request_store (1.7.0)
       rack (>= 1.4)
     responders (3.2.0)
@@ -974,7 +974,7 @@ DEPENDENCIES
   connection_pool
   csv (~> 3.2)
   database_cleaner-active_record
-  debug (~> 1.8)
+  debug (~> 1.11)
   devise
   devise-two-factor
   devise_pam_authenticatable2 (~> 9.2)
